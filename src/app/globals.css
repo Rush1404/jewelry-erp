@@ -1,0 +1,105 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ---------------------------------------------------------------------------
+   Fonts are injected by next/font in src/app/layout.tsx, which sets the
+   --font-sans / --font-serif CSS variables on <html>. Fallbacks below keep
+   things sane before hydration.
+--------------------------------------------------------------------------- */
+:root {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: ui-serif, Georgia, "Times New Roman", serif;
+}
+
+@layer base {
+  /* Strict dark mode: the app is always dark, so we bake it into the root
+     rather than relying on `dark:` variants everywhere. */
+  html {
+    color-scheme: dark;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply bg-base-900 text-ink;
+    font-family: var(--font-sans);
+    font-feature-settings: "ss01", "cv01", "tnum"; /* tabular nums for $ tables */
+  }
+
+  /* High-contrast, restrained headings. Serif reserved for brand/section
+     marks; body stays sans for legibility in dense tables. */
+  h1, h2, h3, h4 {
+    @apply text-ink;
+    letter-spacing: -0.01em;
+  }
+
+  /* Muted-gold selection — the one place color is allowed to bleed. */
+  ::selection {
+    background-color: theme("colors.gold.dim");
+    color: theme("colors.base.900");
+  }
+
+  /* Consistent focus ring across the app (keyboard only). */
+  :focus-visible {
+    @apply outline-none ring-1 ring-gold ring-offset-2 ring-offset-base-900;
+  }
+
+  /* Inputs inherit the squared, dark aesthetic by default. */
+  input, select, textarea {
+    @apply bg-base-800 border border-base-600 text-ink rounded-none;
+  }
+  input::placeholder, textarea::placeholder {
+    @apply text-ink-faint;
+  }
+}
+
+@layer utilities {
+  /* Thin, dark scrollbar that matches the palette instead of OS default. */
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: theme("colors.base.600") transparent;
+  }
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background-color: theme("colors.base.600");
+    border: 2px solid theme("colors.base.900");
+  }
+  .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+    background-color: theme("colors.base.500");
+  }
+}
+
+/* Apply the themed scrollbar globally. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: theme("colors.base.600") transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background-color: theme("colors.base.600");
+}
+
+/* ---------------------------------------------------------------------------
+   Accessibility: honor reduced-motion. Framer Motion reads this too, but we
+   also neutralize CSS transitions for users who opt out.
+--------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
