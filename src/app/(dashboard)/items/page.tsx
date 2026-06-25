@@ -19,7 +19,7 @@ export default async function ItemsPage() {
     .select(
       `
       id, sku, name, category, retail_price,
-      metal:metal_types ( name ),
+      metal_types,
       units:inventory_units ( count )
     `
     )
