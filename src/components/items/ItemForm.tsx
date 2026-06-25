@@ -136,12 +136,7 @@ export function ItemForm({ metalTypes, vendors }: ItemFormProps) {
             </div>
             <div>
               <Label htmlFor="metal_type_id">Metal Type</Label>
-              <Select id="metal_type_id" {...register("metal_type_id")}>
-                <option value="">— Select —</option>
-                {metalTypes.map((m) => (
-                  <option key={m.id} value={m.id}>{m.name}</option>
-                ))}
-              </Select>
+              <Input id="metal_type_id" placeholder="24k Gold" {...register("metal_type_id")}/>
             </div>
             <div className="md:col-span-2">
               <Label htmlFor="description">Description</Label>

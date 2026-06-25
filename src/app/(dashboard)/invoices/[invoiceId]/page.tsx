@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, Download } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 
 function one<T>(rel: T | T[] | null): T | null {
@@ -66,16 +66,27 @@ export default async function InvoiceDetailPage({
           <ChevronLeft size={14} strokeWidth={1.5} />
           Invoices
         </Link>
-        <div className="flex items-center gap-3">
-          <h1 className="font-mono text-2xl tracking-wide text-ink">
-            {data.invoice_number as string}
-          </h1>
-          <span
-            className="inline-flex items-center rounded-none border px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider"
-            style={{ color, borderColor: `${color}55`, backgroundColor: `${color}14` }}
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <h1 className="font-mono text-2xl tracking-wide text-ink">
+              {data.invoice_number as string}
+            </h1>
+            <span
+              className="inline-flex items-center rounded-none border px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider"
+              style={{ color, borderColor: `${color}55`, backgroundColor: `${color}14` }}
+            >
+              {status.replace(/_/g, " ")}
+            </span>
+          </div>
+          <a
+            href={`/api/invoices/${data.id}/pdf`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-10 items-center gap-2 rounded-none border border-base-600 bg-base-800 px-4 text-xs uppercase tracking-wider text-ink transition-colors hover:bg-base-700"
           >
-            {status.replace(/_/g, " ")}
-          </span>
+            <Download size={14} strokeWidth={1.5} />
+            PDF
+          </a>
         </div>
         <p className="mt-1 text-sm text-ink-dim">
           {data.issue_date

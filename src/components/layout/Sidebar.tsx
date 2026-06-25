@@ -29,7 +29,7 @@ const NAV: NavItem[] = [
   { href: "/items", label: "Items", icon: Gem, roles: ["admin", "inventory_manager"] },
   { href: "/inventory", label: "Inventory", icon: Boxes, roles: ["admin", "inventory_manager"] },
   { href: "/invoices", label: "Invoices", icon: FileText, roles: ["admin", "sales"] },
-  { href: "/memos", label: "Memos", icon: ScrollText, roles: ["admin", "inventory_manager"] },
+  { href: "/purchase-orders", label: "Purchase Orders", icon: ScrollText, roles: ["admin", "inventory_manager"] },
 ];
 
 export function Sidebar() {
@@ -41,7 +41,7 @@ export function Sidebar() {
   return (
     <aside className="flex h-full w-60 shrink-0 flex-col border-r border-base-600 bg-base-900">
       <div className="flex h-16 items-center border-b border-base-600 px-6">
-        <span className="font-serif text-lg tracking-widest text-gold">AURUM</span>
+        <span className="font-serif text-lg tracking-widest text-gold">Jina's Jewels</span>
         <span className="ml-2 text-[10px] uppercase tracking-widest text-ink-faint">ERP</span>
       </div>
 
