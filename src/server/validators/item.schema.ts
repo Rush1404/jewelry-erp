@@ -19,11 +19,6 @@ const optionalNumber = z.preprocess(
     .optional()
 );
 
-const optionalPositiveInt = z.preprocess(
-  emptyToUndefined,
-  z.coerce.number().int().positive().optional()
-);
-
 // ----- Gemstone (one repeatable row) ----------------------------------------
 // Text fields, not diamond-only enums, so colored stones fit the same shape.
 export const gemstoneSchema = z.object({
@@ -46,7 +41,7 @@ export const itemSchema = z.object({
   name: z.string().trim().min(1, "Name is required"),
   description: z.string().trim().optional(),
   category: z.string().trim().optional(),
-  metal_type_id: optionalPositiveInt,
+  metal_type: z.preprocess(emptyToUndefined, z.string().trim().optional()),
   gross_weight: optionalNumber,
   metal_weight: optionalNumber,
   vendor_id: z.preprocess(emptyToUndefined, z.string().uuid().optional()),
