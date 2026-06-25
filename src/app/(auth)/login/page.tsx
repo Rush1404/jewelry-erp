@@ -57,7 +57,7 @@ export default function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-base-900 px-6">
       <div className="w-full max-w-sm border border-base-600 bg-base-800 p-8">
         <div className="mb-8 text-center">
-          <div className="font-serif text-2xl tracking-widest text-gold">AURUM</div>
+          <div className="font-serif text-2xl tracking-widest text-gold">Jina's Jewels</div>
           <div className="mt-1 text-[10px] uppercase tracking-widest text-ink-faint">
             Jewelry ERP
           </div>

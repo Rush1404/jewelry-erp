@@ -1,4 +1,4 @@
-# Aurum ERP — Jewelry Retail & Manufacturing
+# Jina's Jewels ERP — Jewelry Retail & Manufacturing
 
 A dark-mode, squared-aesthetic ERP built with Next.js (App Router), Supabase
 (Postgres + RLS), Tailwind, Framer Motion, Radix, react-hook-form + Zod, and

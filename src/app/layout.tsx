@@ -17,7 +17,7 @@ const serif = Cormorant_Garamond({
 });
 
 export const metadata: Metadata = {
-  title: "Aurum ERP",
+  title: "Jina's Jewels ERP",
   description: "Jewelry retail & manufacturing ERP",
 };
 
