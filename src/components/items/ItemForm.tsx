@@ -17,7 +17,6 @@ import { Input, Textarea, Select, Label, FieldError } from "@/components/ui/Inpu
 import { GemstoneFieldset } from "./GemstoneFieldset";
 
 interface ItemFormProps {
-  metalTypes: { id: number; name: string }[];
   vendors: { id: string; name: string }[];
 }
 
