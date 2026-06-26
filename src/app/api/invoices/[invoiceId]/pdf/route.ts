@@ -9,6 +9,40 @@ function one<T>(rel: T | T[] | null): T | null {
   return Array.isArray(rel) ? rel[0] ?? null : rel ?? null;
 }
 
+// Build the non-blank detail lines for a sold piece, pulled from its item.
+function buildMeta(item: Record<string, unknown> | null): string[] {
+  if (!item) return [];
+  const meta: string[] = [];
+
+  if (item.description) meta.push(String(item.description));
+
+  const metal = one(item.metal as unknown) as { name?: string } | null;
+  const vendor = one(item.vendor as unknown) as { name?: string } | null;
+
+  const attrs: string[] = [];
+  if (metal?.name) attrs.push(metal.name);
+  if (item.gross_weight != null) attrs.push(`Gross ${item.gross_weight} g`);
+  if (item.metal_weight != null) attrs.push(`Metal ${item.metal_weight} g`);
+  if (vendor?.name) attrs.push(`Vendor: ${vendor.name}`);
+  if (attrs.length) meta.push(attrs.join("  ·  "));
+
+  const gemstones = ((item.gemstones as unknown[]) ?? []) as Record<string, unknown>[];
+  for (const g of gemstones) {
+    const parts: string[] = [String(g.stone_type ?? "")];
+    if (g.carat != null) parts.push(`${g.carat}ct`);
+    if (g.shape) parts.push(String(g.shape));
+    if (g.cut_grade) parts.push(String(g.cut_grade));
+    if (g.clarity) parts.push(String(g.clarity));
+    if (g.color) parts.push(String(g.color));
+    if (g.certificate) parts.push(String(g.certificate));
+    let line = parts.filter(Boolean).join("  ·  ");
+    if (g.quantity != null && Number(g.quantity) > 1) line += `  (×${g.quantity})`;
+    if (line) meta.push(line);
+  }
+
+  return meta;
+}
+
 export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ invoiceId: string }> }
@@ -25,7 +59,12 @@ export async function GET(
       customer:customers ( full_name, address ),
       lines:invoice_line_items (
         description, unit_price, quantity, line_total,
-        item:items ( sku )
+        item:items (
+          sku, description, gross_weight, metal_weight,
+          metal:metal_types ( name ),
+          vendor:vendors ( name ),
+          gemstones:gemstones ( stone_type, shape, carat, cut_grade, clarity, color, quantity, certificate )
+        )
       )
     `
     )
@@ -39,10 +78,11 @@ export async function GET(
     | null;
 
   const lines = (((data.lines as unknown[]) ?? []) as Record<string, unknown>[]).map((l) => {
-    const item = one(l.item as unknown) as { sku?: string } | null;
+    const item = one(l.item as unknown) as Record<string, unknown> | null;
     return {
-      itemNo: item?.sku ?? "",
+      itemNo: (item?.sku as string) ?? "",
       description: String(l.description ?? ""),
+      meta: buildMeta(item),
       unitPrice: Number(l.unit_price ?? 0),
       quantity: Number(l.quantity ?? 0),
       amount: Number(l.line_total ?? 0),

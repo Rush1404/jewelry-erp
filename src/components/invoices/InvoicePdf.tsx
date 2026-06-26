@@ -16,6 +16,7 @@ export interface InvoicePdfData {
   lines: {
     itemNo: string;
     description: string;
+    meta: string[]; // extra product detail lines (already filtered non-blank)
     unitPrice: number;
     quantity: number;
     amount: number;
@@ -57,6 +58,7 @@ const styles = StyleSheet.create({
   tr: { flexDirection: "row", borderBottomWidth: 0.5, borderColor: "#ccc" },
   cell: { padding: 4 },
   cellHead: { padding: 4, fontFamily: "Helvetica-Bold", fontSize: 8 },
+  metaLine: { fontSize: 7, color: "#555", marginTop: 1 },
 
   cQty: { width: "9%", textAlign: "right" },
   cItem: { width: "13%" },
@@ -143,7 +145,12 @@ export function buildInvoiceDocument(data: InvoicePdfData): React.ReactElement {
           <View key={i} style={styles.tr} wrap={false}>
             <Text style={[styles.cell, styles.cQty]}>{l.quantity}</Text>
             <Text style={[styles.cell, styles.cItem]}>{l.itemNo}</Text>
-            <Text style={[styles.cell, styles.cDesc]}>{l.description}</Text>
+            <View style={[styles.cell, styles.cDesc]}>
+              <Text>{l.description}</Text>
+              {l.meta.map((m, j) => (
+                <Text key={j} style={styles.metaLine}>{m}</Text>
+              ))}
+            </View>
             <Text style={[styles.cell, styles.cPrice]}>{money(l.unitPrice, data.currency)}</Text>
             <Text style={[styles.cell, styles.cTax]} />
             <Text style={[styles.cell, styles.cAmt]}>{money(l.amount, data.currency)}</Text>

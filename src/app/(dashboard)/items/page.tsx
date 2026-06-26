@@ -92,7 +92,9 @@ export default async function ItemsPage() {
                 >
                   <td className="px-4 py-3 font-mono text-xs text-gold-dim">{it.sku}</td>
                   <td className="px-4 py-3">
-                    <div className="text-ink">{it.name}</div>
+                    <Link href={`/items/${it.id}`} className="text-ink hover:text-gold">
+                      {it.name}
+                    </Link>
                     {it.category && (
                       <div className="text-[11px] text-ink-faint">{it.category}</div>
                     )}
