@@ -17,7 +17,6 @@ import { Input, Textarea, Select, Label, FieldError } from "@/components/ui/Inpu
 import { GemstoneFieldset } from "./GemstoneFieldset";
 
 interface ItemFormProps {
-  metalTypes: { id: number; name: string }[];
   vendors: { id: string; name: string }[];
 }
 
@@ -26,7 +25,7 @@ const defaultValues: ItemInput = {
   name: "",
   description: "",
   category: "",
-  metal_type_id: "",
+  metal_type: "",
   gross_weight: "",
   metal_weight: "",
   vendor_id: "",
@@ -37,7 +36,7 @@ const defaultValues: ItemInput = {
   gemstones: [],
 };
 
-export function ItemForm({ metalTypes, vendors }: ItemFormProps) {
+export function ItemForm({ vendors }: ItemFormProps) {
   const router = useRouter();
   const supabase = createClient();
 
@@ -135,8 +134,8 @@ export function ItemForm({ metalTypes, vendors }: ItemFormProps) {
               <Input id="category" placeholder="Ring" {...register("category")} />
             </div>
             <div>
-              <Label htmlFor="metal_type_id">Metal Type</Label>
-              <Input id="metal_type_id" placeholder="24k Gold" {...register("metal_type_id")}/>
+              <Label htmlFor="metal_type">Metal Type</Label>
+              <Input id="metal_type" placeholder="18k Yellow Gold" {...register("metal_type")} />
             </div>
             <div className="md:col-span-2">
               <Label htmlFor="description">Description</Label>

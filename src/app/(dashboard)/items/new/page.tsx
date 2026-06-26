@@ -4,17 +4,17 @@ import { createClient } from "@/lib/supabase/server";
 import { ItemForm } from "@/components/items/ItemForm";
 
 /**
- * Server component: fetches the dropdown data (metal types, vendors) on the
- * server and passes it into the client form. Keeps the form free of its own
- * data-loading and lets RLS run against the logged-in user's session.
+ * Server component: fetches vendors for the form's vendor dropdown. Metal type
+ * is now a free-text field resolved server-side, so no metal_types fetch.
  */
 export default async function NewItemPage() {
   const supabase = await createClient();
 
-  const [{ data: metalTypes }, { data: vendors }] = await Promise.all([
-    supabase.from("metal_types").select("id, name").eq("is_active", true).order("name"),
-    supabase.from("vendors").select("id, name").eq("is_active", true).order("name"),
-  ]);
+  const { data: vendors } = await supabase
+    .from("vendors")
+    .select("id, name")
+    .eq("is_active", true)
+    .order("name");
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -33,7 +33,7 @@ export default async function NewItemPage() {
         </p>
       </header>
 
-      <ItemForm metalTypes={metalTypes ?? []} vendors={vendors ?? []} />
+      <ItemForm vendors={vendors ?? []} />
     </div>
   );
 }

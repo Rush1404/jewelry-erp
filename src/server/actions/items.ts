@@ -1,12 +1,52 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { itemSchema, type ItemParsed } from "@/server/validators/item.schema";
 
 export type CreateItemResult =
   | { ok: true; id: string }
   | { ok: false; message: string };
+
+/**
+ * Resolves a free-text metal name to a metal_types.id, creating the row if it
+ * doesn't already exist (case-insensitive match). Keeps the items.metal_type_id
+ * FK — and every join that reads metal_types.name — working with a textbox.
+ */
+async function resolveMetalTypeId(
+  supabase: SupabaseClient,
+  name?: string | null
+): Promise<number | null> {
+  const trimmed = name?.trim();
+  if (!trimmed) return null;
+
+  const { data: existing } = await supabase
+    .from("metal_types")
+    .select("id")
+    .ilike("name", trimmed)
+    .limit(1)
+    .maybeSingle();
+  if (existing) return existing.id as number;
+
+  const { data: created, error } = await supabase
+    .from("metal_types")
+    .insert({ name: trimmed })
+    .select("id")
+    .single();
+
+  if (error) {
+    // Likely a concurrent insert of the same name — re-read and use that row.
+    const { data: again } = await supabase
+      .from("metal_types")
+      .select("id")
+      .ilike("name", trimmed)
+      .limit(1)
+      .maybeSingle();
+    return (again?.id as number) ?? null;
+  }
+  return created.id as number;
+}
 
 /**
  * Creates an item and its gemstones in one transaction. The image is uploaded
@@ -28,13 +68,16 @@ export async function createItem(input: ItemParsed): Promise<CreateItemResult> {
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, message: "You must be signed in." };
 
+  // Free-text metal → metal_types.id (find or create).
+  const metalTypeId = await resolveMetalTypeId(supabase, data.metal_type);
+
   // Shape the JSONB payloads for the RPC. Map form `cut` -> db `cut_grade`.
   const p_item = {
     sku: data.sku,
     name: data.name,
     description: data.description ?? null,
     category: data.category ?? null,
-    metal_type_id: data.metal_type_id ?? null,
+    metal_type_id: metalTypeId,
     gross_weight: data.gross_weight ?? null,
     metal_weight: data.metal_weight ?? null,
     vendor_id: data.vendor_id ?? null,
