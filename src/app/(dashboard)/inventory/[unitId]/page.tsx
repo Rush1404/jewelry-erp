@@ -5,6 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { StatusBadge } from "@/components/inventory/StatusBadge";
 import { BarcodeLabel } from "@/components/inventory/BarcodeLabel";
 import type { InventoryStatus } from "@/components/inventory/UnitTable";
+import { deleteInventoryUnit } from "@/server/actions/inventory";
+import { ConfirmDeleteButton } from "@/components/ui/ConfirmDeleteButton";
 
 // Normalize a to-one relation that Supabase may type as object or array.
 function one<T>(rel: T | T[] | null): T | null {
@@ -70,11 +72,21 @@ export default async function UnitDetailPage({
           <ChevronLeft size={14} strokeWidth={1.5} />
           Inventory
         </Link>
-        <div className="flex items-center gap-3">
-          <h1 className="font-serif text-2xl tracking-wide text-ink">{itemName}</h1>
-          <StatusBadge status={data.status as InventoryStatus} />
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-3">
+              <h1 className="font-serif text-2xl tracking-wide text-ink">{itemName}</h1>
+              <StatusBadge status={data.status as InventoryStatus} />
+            </div>
+            <p className="mt-1 font-mono text-sm text-gold-dim">{data.barcode}</p>
+          </div>
+          <ConfirmDeleteButton
+            variant="button"
+            label="Delete Unit"
+            redirectTo="/inventory"
+            onDelete={deleteInventoryUnit.bind(null, unitId)}
+          />
         </div>
-        <p className="mt-1 font-mono text-sm text-gold-dim">{data.barcode}</p>
       </header>
 
       <div className="grid grid-cols-1 gap-8 md:grid-cols-[1fr_auto]">

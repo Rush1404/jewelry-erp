@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { Tag } from "lucide-react";
 import { StatusBadge } from "./StatusBadge";
+import { deleteInventoryUnit } from "@/server/actions/inventory";
+import { ConfirmDeleteButton } from "@/components/ui/ConfirmDeleteButton";
 
 export type InventoryStatus =
   | "in_stock"
@@ -76,14 +78,17 @@ export function UnitTable({ rows }: { rows: UnitRow[] }) {
               <td className="px-4 py-3">
                 <StatusBadge status={u.status} />
               </td>
-              <td className="px-4 py-3 text-right">
-                <Link
-                  href={`/inventory/${u.id}`}
-                  className="inline-flex items-center gap-1 text-[11px] uppercase tracking-wider text-ink-faint transition-colors hover:text-gold"
-                >
-                  <Tag size={13} strokeWidth={1.5} />
-                  Label
-                </Link>
+              <td className="px-4 py-3">
+                <div className="flex items-center justify-end gap-4">
+                  <Link
+                    href={`/inventory/${u.id}`}
+                    className="inline-flex items-center gap-1 text-[11px] uppercase tracking-wider text-ink-faint transition-colors hover:text-gold"
+                  >
+                    <Tag size={13} strokeWidth={1.5} />
+                    Label
+                  </Link>
+                  <ConfirmDeleteButton onDelete={deleteInventoryUnit.bind(null, u.id)} />
+                </div>
               </td>
             </tr>
           ))}

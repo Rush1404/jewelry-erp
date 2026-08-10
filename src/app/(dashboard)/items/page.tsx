@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Plus, Boxes } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { deleteItem } from "@/server/actions/items";
+import { ConfirmDeleteButton } from "@/components/ui/ConfirmDeleteButton";
 
 function one<T>(rel: T | T[] | null): T | null {
   return Array.isArray(rel) ? rel[0] ?? null : rel ?? null;
@@ -104,14 +106,17 @@ export default async function ItemsPage() {
                     {it.retail != null ? currency.format(it.retail) : "—"}
                   </td>
                   <td className="px-4 py-3 tabular-nums text-ink-dim">{it.units}</td>
-                  <td className="px-4 py-3 text-right">
-                    <Link
-                      href={`/inventory/new?item=${it.id}`}
-                      className="inline-flex items-center gap-1 text-[11px] uppercase tracking-wider text-ink-faint transition-colors hover:text-gold"
-                    >
-                      <Boxes size={13} strokeWidth={1.5} />
-                      Stock
-                    </Link>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center justify-end gap-4">
+                      <Link
+                        href={`/inventory/new?item=${it.id}`}
+                        className="inline-flex items-center gap-1 text-[11px] uppercase tracking-wider text-ink-faint transition-colors hover:text-gold"
+                      >
+                        <Boxes size={13} strokeWidth={1.5} />
+                        Stock
+                      </Link>
+                      <ConfirmDeleteButton onDelete={deleteItem.bind(null, it.id)} />
+                    </div>
                   </td>
                 </tr>
               ))}

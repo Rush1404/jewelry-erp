@@ -76,3 +76,42 @@ export async function createInventoryUnits(
 
   return { ok: false, message: "Could not generate a unique barcode. Try again." };
 }
+
+// =============================================================================
+// Append this to the bottom of src/server/actions/inventory.ts
+// If not already present at the top of that file, add:
+//   import { createClient } from "@/lib/supabase/server";
+//   import { revalidatePath } from "next/cache";
+// (createInventoryUnits already needs both, so they're almost certainly there.)
+// =============================================================================
+
+export type DeleteUnitResult = { ok: true } | { ok: false; message: string };
+
+/**
+ * Deletes a single inventory unit (one barcoded physical piece).
+ * invoice_line_items.inventory_unit_id and memo_line_items.inventory_unit_id
+ * are both ON DELETE SET NULL, so past invoices/memos keep their frozen
+ * description + price snapshot and simply lose the live link — historical
+ * sales records are never affected by this.
+ */
+export async function deleteInventoryUnit(id: string): Promise<DeleteUnitResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, message: "You must be signed in." };
+
+  const { error } = await supabase.from("inventory_units").delete().eq("id", id);
+
+  if (error) {
+    if (error.code === "42501") {
+      return { ok: false, message: "You don't have permission to delete inventory units." };
+    }
+    return { ok: false, message: error.message };
+  }
+
+  revalidatePath("/inventory");
+  revalidatePath("/items");
+  revalidatePath("/dashboard");
+  return { ok: true };
+}

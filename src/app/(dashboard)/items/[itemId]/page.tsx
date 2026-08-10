@@ -4,6 +4,8 @@ import { ChevronLeft, Boxes } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { StatusBadge } from "@/components/inventory/StatusBadge";
 import type { InventoryStatus } from "@/components/inventory/UnitTable";
+import { deleteItem } from "@/server/actions/items";
+import { ConfirmDeleteButton } from "@/components/ui/ConfirmDeleteButton";
 
 function one<T>(rel: T | T[] | null): T | null {
   return Array.isArray(rel) ? rel[0] ?? null : rel ?? null;
@@ -102,13 +104,21 @@ export default async function ItemDetailPage({
               {data.category ? ` · ${data.category as string}` : ""}
             </p>
           </div>
-          <Link
-            href={`/inventory/new?item=${data.id}`}
-            className="inline-flex h-10 items-center gap-2 rounded-none border border-gold bg-gold px-4 text-xs uppercase tracking-wider text-base-900 transition-colors hover:bg-gold-bright"
-          >
-            <Boxes size={14} strokeWidth={1.75} />
-            Stock
-          </Link>
+          <div className="flex items-start gap-3">
+            <Link
+              href={`/inventory/new?item=${data.id}`}
+              className="inline-flex h-10 items-center gap-2 rounded-none border border-gold bg-gold px-4 text-xs uppercase tracking-wider text-base-900 transition-colors hover:bg-gold-bright"
+            >
+              <Boxes size={14} strokeWidth={1.75} />
+              Stock
+            </Link>
+            <ConfirmDeleteButton
+              variant="button"
+              label="Delete Item"
+              redirectTo="/items"
+              onDelete={deleteItem.bind(null, itemId)}
+            />
+          </div>
         </div>
       </header>
 

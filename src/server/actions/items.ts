@@ -141,3 +141,57 @@ export async function setItemImage(
   revalidatePath("/items");
   return { ok: true };
 }
+
+// =============================================================================
+// Append this to the bottom of src/server/actions/items.ts
+// (createClient, revalidatePath are already imported at the top of that file)
+// =============================================================================
+
+export type DeleteItemResult = { ok: true } | { ok: false; message: string };
+
+/**
+ * Deletes a catalog item. inventory_units.item_id is ON DELETE RESTRICT, so
+ * the database itself blocks this if any physical units still reference the
+ * item — that FK violation (23503) is caught below and turned into a clear
+ * message rather than a raw Postgres error. This is intentional: it stops a
+ * barcoded, serialized physical piece from being silently orphaned or wiped
+ * out as a side effect of deleting its catalog entry.
+ */
+export async function deleteItem(id: string): Promise<DeleteItemResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, message: "You must be signed in." };
+
+  // Grab the image path first so we can clean up storage after a successful delete.
+  const { data: existing } = await supabase
+    .from("items")
+    .select("image_path")
+    .eq("id", id)
+    .maybeSingle();
+
+  const { error } = await supabase.from("items").delete().eq("id", id);
+
+  if (error) {
+    if (error.code === "23503") {
+      return {
+        ok: false,
+        message:
+          "This item still has inventory units attached. Delete those units first, then remove the item.",
+      };
+    }
+    if (error.code === "42501") {
+      return { ok: false, message: "You don't have permission to delete items." };
+    }
+    return { ok: false, message: error.message };
+  }
+
+  if (existing?.image_path) {
+    await supabase.storage.from("item-images").remove([existing.image_path as string]);
+  }
+
+  revalidatePath("/items");
+  revalidatePath("/dashboard");
+  return { ok: true };
+}
