@@ -10,17 +10,56 @@ import {
   type ItemInput,
   type ItemParsed,
 } from "@/server/validators/item.schema";
-import { createItem, setItemImage } from "@/server/actions/items";
+import {
+  createItem,
+  updateItem,
+  setItemImage,
+  clearItemImage,
+} from "@/server/actions/items";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/Button";
 import { Input, Textarea, Select, Label, FieldError } from "@/components/ui/Input";
 import { GemstoneFieldset } from "./GemstoneFieldset";
 
-interface ItemFormProps {
-  vendors: { id: string; name: string }[];
+export interface ItemInitialGemstone {
+  stone_type: string;
+  shape: string | null;
+  carat: number | null;
+  cut_grade: string | null;
+  clarity: string | null;
+  color: string | null;
+  quantity: number | null;
+  certificate: string | null;
 }
 
-const defaultValues: ItemInput = {
+export interface ItemInitial {
+  id: string;
+  sku: string;
+  name: string;
+  description: string | null;
+  category: string | null;
+  /** Metal name text (e.g. "18k Yellow Gold"), not the metal_types id. */
+  metal_type: string | null;
+  gross_weight: number | null;
+  metal_weight: number | null;
+  vendor_id: string | null;
+  cost_price: number | null;
+  labor_cost: number | null;
+  retail_price: number | null;
+  /** Raw storage path (e.g. "items/<id>.jpg"), used for removal. */
+  image_path: string | null;
+  /** Short-lived signed URL for display, minted server-side. */
+  imageUrl: string | null;
+  gemstones: ItemInitialGemstone[];
+}
+
+interface ItemFormProps {
+  vendors: { id: string; name: string }[];
+  /** Present only on the edit route — switches the form into update mode. */
+  initial?: ItemInitial;
+}
+
+const BLANK_DEFAULTS: ItemInput = {
   sku: "",
   name: "",
   description: "",
@@ -36,15 +75,47 @@ const defaultValues: ItemInput = {
   gemstones: [],
 };
 
-export function ItemForm({ vendors }: ItemFormProps) {
+function toStr(n: number | null): string {
+  return n != null ? String(n) : "";
+}
+
+function buildDefaults(initial: ItemInitial): ItemInput {
+  return {
+    sku: initial.sku,
+    name: initial.name,
+    description: initial.description ?? "",
+    category: initial.category ?? "",
+    metal_type: initial.metal_type ?? "",
+    gross_weight: toStr(initial.gross_weight),
+    metal_weight: toStr(initial.metal_weight),
+    vendor_id: initial.vendor_id ?? "",
+    cost_price: toStr(initial.cost_price),
+    labor_cost: toStr(initial.labor_cost),
+    retail_price: toStr(initial.retail_price),
+    image_path: initial.image_path ?? "",
+    gemstones: initial.gemstones.map((g) => ({
+      stone_type: g.stone_type,
+      shape: g.shape ?? "",
+      carat: toStr(g.carat),
+      cut: g.cut_grade ?? "", // db column cut_grade -> form field cut
+      clarity: g.clarity ?? "",
+      color: g.color ?? "",
+      quantity: g.quantity ?? 1,
+      certificate: g.certificate ?? "",
+    })),
+  };
+}
+
+export function ItemForm({ vendors, initial }: ItemFormProps) {
   const router = useRouter();
   const supabase = createClient();
+  const isEdit = Boolean(initial?.id);
 
   // Three generics: input (strings) -> context -> transformed output (coerced).
   // handleSubmit therefore hands onSubmit fully-parsed ItemParsed data.
   const methods = useForm<ItemInput, unknown, ItemParsed>({
     resolver: zodResolver(itemSchema),
-    defaultValues,
+    defaultValues: initial ? buildDefaults(initial) : BLANK_DEFAULTS,
     mode: "onBlur",
   });
   const {
@@ -57,6 +128,12 @@ export function ItemForm({ vendors }: ItemFormProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  // The item's already-saved photo (edit mode only) — separate from `preview`,
+  // which only ever holds a freshly-picked, not-yet-uploaded file.
+  const [existingImageUrl, setExistingImageUrl] = useState<string | null>(
+    initial?.imageUrl ?? null
+  );
+  const [imageRemoved, setImageRemoved] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   const onPickFile = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -71,33 +148,49 @@ export function ItemForm({ vendors }: ItemFormProps) {
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
+  const removeExistingImage = () => {
+    setExistingImageUrl(null);
+    setImageRemoved(true);
+  };
+
   const onSubmit = async (values: ItemParsed) => {
     setFormError(null);
 
-    // 1) Create the item + gemstones atomically (no image yet).
-    const result = await createItem(values);
+    // 1) Create or update the item + gemstones atomically (no image change yet).
+    const result =
+      isEdit && initial?.id
+        ? await updateItem(initial.id, values)
+        : await createItem(values);
     if (!result.ok) {
       setFormError(result.message);
       return;
     }
+    const id = result.id;
 
-    // 2) Name the file by the new id (unique, stable), upload, 3) patch the row.
+    // 2) Apply any image change: a newly-picked file wins, otherwise an
+    //    explicit removal, otherwise the existing photo is left untouched.
     if (file) {
       try {
         const ext = file.name.split(".").pop() ?? "jpg";
-        const path = `items/${result.id}.${ext}`;
+        const path = `items/${id}.${ext}`;
         const { error: upErr } = await supabase.storage
           .from("item-images")
           .upload(path, file, { cacheControl: "3600", upsert: true });
         if (upErr) throw upErr;
-        await setItemImage(result.id, path);
+        await setItemImage(id, path);
       } catch (e) {
-        // Item is safely saved; the photo is optional and can be added on edit.
+        // Item is safely saved; the photo is optional and can be retried.
         console.error("Image attach failed:", e);
+      }
+    } else if (isEdit && imageRemoved && initial?.image_path) {
+      try {
+        await clearItemImage(id, initial.image_path);
+      } catch (e) {
+        console.error("Image removal failed:", e);
       }
     }
 
-    router.push("/items");
+    router.push(isEdit ? `/items/${id}` : "/items");
     router.refresh();
   };
 
@@ -201,7 +294,27 @@ export function ItemForm({ vendors }: ItemFormProps) {
                 type="button"
                 onClick={clearFile}
                 className="text-ink-faint transition-colors hover:text-danger"
-                aria-label="Remove image"
+                aria-label="Cancel new photo"
+              >
+                <X size={18} strokeWidth={1.5} />
+              </button>
+            </div>
+          ) : existingImageUrl ? (
+            <div className="flex items-center gap-4 border border-base-600 bg-base-800 p-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={existingImageUrl} alt={initial?.name ?? "Item"} className="h-20 w-20 object-cover" />
+              <div className="flex-1 text-sm text-ink-dim">Current photo</div>
+              <label
+                htmlFor="image"
+                className="cursor-pointer text-[11px] uppercase tracking-wider text-ink-faint transition-colors hover:text-gold"
+              >
+                Replace
+              </label>
+              <button
+                type="button"
+                onClick={removeExistingImage}
+                className="text-ink-faint transition-colors hover:text-danger"
+                aria-label="Remove photo"
               >
                 <X size={18} strokeWidth={1.5} />
               </button>
@@ -242,7 +355,7 @@ export function ItemForm({ vendors }: ItemFormProps) {
           </Button>
           <Button type="submit" variant="primary" disabled={isSubmitting}>
             {isSubmitting && <Loader2 size={15} className="animate-spin" />}
-            {isSubmitting ? "Saving…" : "Create Item"}
+            {isSubmitting ? "Saving…" : isEdit ? "Save Changes" : "Create Item"}
           </Button>
         </div>
       </form>

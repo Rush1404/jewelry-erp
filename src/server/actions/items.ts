@@ -195,3 +195,109 @@ export async function deleteItem(id: string): Promise<DeleteItemResult> {
   revalidatePath("/dashboard");
   return { ok: true };
 }
+
+export type UpdateItemResult =
+  | { ok: true; id: string }
+  | { ok: false; message: string };
+
+/**
+ * Updates an item's core fields and replaces its gemstone set, in one
+ * transaction (update_item_with_gemstones, migration 0003). Mirrors
+ * createItem's shape and error-handling so ItemForm can treat both the same.
+ */
+export async function updateItem(
+  itemId: string,
+  input: ItemParsed
+): Promise<UpdateItemResult> {
+  const parsed = itemSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, message: "Invalid item data. Please review the form." };
+  }
+  const data = parsed.data;
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, message: "You must be signed in." };
+
+  const metalTypeId = await resolveMetalTypeId(supabase, data.metal_type);
+
+  const p_item = {
+    sku: data.sku,
+    name: data.name,
+    description: data.description ?? null,
+    category: data.category ?? null,
+    metal_type_id: metalTypeId,
+    gross_weight: data.gross_weight ?? null,
+    metal_weight: data.metal_weight ?? null,
+    vendor_id: data.vendor_id ?? null,
+    cost_price: data.cost_price ?? null,
+    labor_cost: data.labor_cost ?? 0,
+    retail_price: data.retail_price,
+  };
+
+  const p_gemstones = data.gemstones.map((g) => ({
+    stone_type: g.stone_type,
+    shape: g.shape ?? null,
+    carat: g.carat ?? null,
+    cut_grade: g.cut ?? null,
+    clarity: g.clarity ?? null,
+    color: g.color ?? null,
+    quantity: g.quantity ?? 1,
+    certificate: g.certificate ?? null,
+  }));
+
+  const { error } = await supabase.rpc("update_item_with_gemstones", {
+    p_item_id: itemId,
+    p_item,
+    p_gemstones,
+  });
+
+  if (error) {
+    // 23505 = unique_violation (duplicate SKU). 42501 = RLS denied.
+    if (error.code === "23505") {
+      return { ok: false, message: `SKU "${data.sku}" already exists.` };
+    }
+    if (error.code === "42501") {
+      return { ok: false, message: "You don't have permission to edit items." };
+    }
+    return { ok: false, message: error.message };
+  }
+
+  revalidatePath("/items");
+  revalidatePath(`/items/${itemId}`);
+  revalidatePath(`/items/${itemId}/edit`);
+  return { ok: true, id: itemId };
+}
+
+/**
+ * Clears an item's photo: nulls image_path, then best-effort removes the
+ * storage object. Split from setItemImage (which only ever attaches) so a
+ * failed storage delete never blocks the row update the user asked for.
+ */
+export async function clearItemImage(
+  itemId: string,
+  imagePath: string
+): Promise<{ ok: boolean; message?: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, message: "You must be signed in." };
+
+  const { error } = await supabase
+    .from("items")
+    .update({ image_path: null })
+    .eq("id", itemId);
+
+  if (error) return { ok: false, message: error.message };
+
+  if (imagePath) {
+    await supabase.storage.from("item-images").remove([imagePath]);
+  }
+
+  revalidatePath("/items");
+  revalidatePath(`/items/${itemId}`);
+  return { ok: true };
+}

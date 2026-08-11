@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus, Boxes } from "lucide-react";
+import { Plus, Boxes, Pencil } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { deleteItem } from "@/server/actions/items";
 import { ConfirmDeleteButton } from "@/components/ui/ConfirmDeleteButton";
@@ -108,6 +108,13 @@ export default async function ItemsPage() {
                   <td className="px-4 py-3 tabular-nums text-ink-dim">{it.units}</td>
                   <td className="px-4 py-3">
                     <div className="flex items-center justify-end gap-4">
+                      <Link
+                        href={`/items/${it.id}/edit`}
+                        className="inline-flex items-center gap-1 text-[11px] uppercase tracking-wider text-ink-faint transition-colors hover:text-gold"
+                      >
+                        <Pencil size={13} strokeWidth={1.5} />
+                        Edit
+                      </Link>
                       <Link
                         href={`/inventory/new?item=${it.id}`}
                         className="inline-flex items-center gap-1 text-[11px] uppercase tracking-wider text-ink-faint transition-colors hover:text-gold"
