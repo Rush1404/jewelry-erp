@@ -3,6 +3,7 @@ import { Plus, Boxes, Pencil } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { deleteItem } from "@/server/actions/items";
 import { ConfirmDeleteButton } from "@/components/ui/ConfirmDeleteButton";
+import { SearchBar } from "@/components/ui/SearchBar";
 
 function one<T>(rel: T | T[] | null): T | null {
   return Array.isArray(rel) ? rel[0] ?? null : rel ?? null;
@@ -13,21 +14,29 @@ const currency = new Intl.NumberFormat("en-CA", {
   currency: "CAD",
 });
 
-export default async function ItemsPage() {
+export default async function ItemsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}) {
+  const { q = "" } = await searchParams;
+  const query = q.trim().toLowerCase();
   const supabase = await createClient();
 
   const { data, error } = await supabase
     .from("items")
     .select(
       `
-      id, sku, name, category, retail_price,
+      id, sku, name, description, category, retail_price,
+      vendor:vendors ( name ),
       metal:metal_types ( name ),
       units:inventory_units ( count )
     `
     )
     .order("created_at", { ascending: false });
 
-  const rows = (data ?? []).map((it) => {
+  const all = (data ?? []).map((it) => {
+    const vendor = one((it as { vendor: unknown }).vendor) as { name?: string } | null;
     const metal = one((it as { metal: unknown }).metal) as { name?: string } | null;
     const unitsRel = one((it as { units: unknown }).units) as { count?: number } | null;
     return {
@@ -38,8 +47,19 @@ export default async function ItemsPage() {
       metal: metal?.name ?? null,
       retail: (it.retail_price as number) ?? null,
       units: unitsRel?.count ?? 0,
+      vendor: vendor?.name ?? null,
+      description: (it.description as string) ?? null,
     };
   });
+
+  // Match against any of the item's info, including vendor name.
+  const rows = query
+    ? all.filter((it) =>
+        [it.sku, it.name, it.category, it.metal, it.vendor, it.description]
+          .filter(Boolean)
+          .some((v) => String(v).toLowerCase().includes(query))
+      )
+    : all;
 
   return (
     <div>
@@ -59,9 +79,17 @@ export default async function ItemsPage() {
         </Link>
       </header>
 
+      <div className="mb-6">
+        <SearchBar placeholder="Search by vendor, name, SKU, category, metal…" />
+      </div>
+
       {error ? (
         <div className="border border-danger/50 bg-danger/10 px-4 py-3 text-sm text-danger">
           Failed to load catalog: {error.message}
+        </div>
+      ) : rows.length === 0 && query ? (
+        <div className="border border-dashed border-base-600 bg-base-800/40 px-4 py-16 text-center text-sm text-ink-faint">
+          No items match “{q}”.
         </div>
       ) : rows.length === 0 ? (
         <div className="border border-dashed border-base-600 bg-base-800/40 px-4 py-16 text-center text-sm text-ink-faint">
@@ -76,7 +104,7 @@ export default async function ItemsPage() {
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr className="border-b border-base-600 bg-base-800 text-left">
-                {["SKU", "Name", "Metal", "Retail", "Units", ""].map((h) => (
+                {["SKU", "Name", "Vendor", "Metal", "Retail", "Units", ""].map((h) => (
                   <th
                     key={h}
                     className="px-4 py-3 text-[10px] font-medium uppercase tracking-widest text-ink-faint"
@@ -101,6 +129,7 @@ export default async function ItemsPage() {
                       <div className="text-[11px] text-ink-faint">{it.category}</div>
                     )}
                   </td>
+                  <td className="px-4 py-3 text-ink-dim">{it.vendor ?? "—"}</td>
                   <td className="px-4 py-3 text-ink-dim">{it.metal ?? "—"}</td>
                   <td className="px-4 py-3 tabular-nums text-ink">
                     {it.retail != null ? currency.format(it.retail) : "—"}
